@@ -72,6 +72,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -888,41 +890,44 @@ private suspend fun PointerInputScope.navGestures(
     var tapExpandJob: Job? = null   // 点选泡泡的放大计时（新手势/松手/再次点选时取消）
     var releaseJob: Job? = null     // 上一步松手吸合协程（新手势开始时必须取消：它跑完时 finally 会清
     // expanded，若落在新手势长按保持期间，托盘/泡泡会在手指未松时就回弹）
-    awaitPointerEventScope {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        settling.value = false // 新手势开始：恢复点选路径的原有速度逻辑
+        tapExpandJob?.cancel() // 取消可能残留的点选放大计时
+        releaseJob?.cancel() // 取消上一步松手吸合协程，防止其 finally 在本次长按保持期间清 expanded
+        // （否则第二次起长按会出现"刚放大就回弹、手指还没松"）
+        onGestureStart() // ★ 摘掉统一滑行驾驶权：本次手势（拖拽/吸合）独占 centerAnim
+        val downX = down.position.x
+        var engaged = false
+        var isTap = true
+        // ★ 2026-12-08：每个 awaitEachGesture 只绑定一个明确的 down/up 指针。
+        // 旧实现从任意 pointer event 中寻找 pressed 指针；快速连点/多指竞争时可能
+        // 把第二根手指或残留指针当成当前手势，导致点击没有触发 onSelect。
+        // awaitFirstDown + 同一 pointer id 的释放保证一次点击只结算一次。
+        // ★ 2026-10-26 修「长按两端 tab（课堂 / 我的、控制台 / 我的）泡泡中心偏离图标」：
+        //   旧版把中心夹在 [泡泡半宽, 总宽-泡泡半宽]，而泡泡宽 1.34×tabW，半宽 0.67×tabW 大于
+        //   两端 tab 的中心 0.5×tabW → 长按最左 / 最右 tab 时泡泡被往里推了 0.17×tabW。
+        //   现在：拾取时泡泡中心对准按下的那个 tab 的图标中心，之后跟手保持「按下点 → 图标中心」的
+        //   相对偏移（不会一拖就跳到手指下）；夹紧范围改为首尾 tab 的中心（泡泡本来就允许探出托盘）。
+        val minC = tabW.value * 0.5f
+        val maxC = tabW.value * (itemCount - 0.5f)
+        val downTab = tabIndexFromX(downX, tabW.value, itemCount)
+        val grabOffset = downTab * tabW.value + tabW.value / 2f - downX
+        var lastCx = (downX + grabOffset).coerceIn(minC, maxC)
+        val job = scope.launch {
+            delay(longPressMs)
+            engaged = true
+            expanded.value = true
+            dragging.value = true
+            dragCenter.value = lastCx
+            onPreview(downTab)
+            onPreviewFloat(tabIndexFloatFromX(lastCx, tabW.value, itemCount))
+        }
         while (true) {
-            val down = awaitPointerEvent().changes.firstOrNull { it.pressed } ?: continue
-            settling.value = false // 新手势开始：恢复点选路径的原有速度逻辑
-            tapExpandJob?.cancel() // 取消可能残留的点选放大计时
-            releaseJob?.cancel() // 取消上一步松手吸合协程，防止其 finally 在本次长按保持期间清 expanded
-            // （否则第二次起长按会出现"刚放大就回弹、手指还没松"）
-            onGestureStart() // ★ 摘掉统一滑行驾驶权：本次手势（拖拽/吸合）独占 centerAnim
-            val downX = down.position.x
-            var engaged = false
-            var isTap = true
-            // ★ 2026-10-26 修「长按两端 tab（课堂 / 我的、控制台 / 我的）泡泡中心偏离图标」：
-            //   旧版把中心夹在 [泡泡半宽, 总宽-泡泡半宽]，而泡泡宽 1.34×tabW，半宽 0.67×tabW 大于
-            //   两端 tab 的中心 0.5×tabW → 长按最左 / 最右 tab 时泡泡被往里推了 0.17×tabW。
-            //   现在：拾取时泡泡中心对准按下的那个 tab 的图标中心，之后跟手保持「按下点 → 图标中心」的
-            //   相对偏移（不会一拖就跳到手指下）；夹紧范围改为首尾 tab 的中心（泡泡本来就允许探出托盘）。
-            val minC = tabW.value * 0.5f
-            val maxC = tabW.value * (itemCount - 0.5f)
-            val downTab = tabIndexFromX(downX, tabW.value, itemCount)
-            val grabOffset = downTab * tabW.value + tabW.value / 2f - downX
-            var lastCx = (downX + grabOffset).coerceIn(minC, maxC)
-            val job = scope.launch {
-                delay(longPressMs)
-                engaged = true
-                expanded.value = true
-                dragging.value = true
-                dragCenter.value = lastCx
-                onPreview(downTab)
-                onPreviewFloat(tabIndexFloatFromX(lastCx, tabW.value, itemCount))
-            }
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
-                if (!engaged) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            if (!engaged) {
                     val dx = change.position.x - downX
                     val dy = change.position.y - down.position.y
                     if (abs(dx) > moveCancelPx) {
