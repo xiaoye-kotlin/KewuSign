@@ -70,8 +70,16 @@ KewuSign/
 
 ## 构建
 
+签名信息通过环境变量提供，不会写入源码：
+
 ```bash
 cd KewuApp
+
+export RELEASE_STORE_FILE=xiaoye.jks
+export RELEASE_STORE_PASSWORD=67186718
+export RELEASE_KEY_ALIAS=xiaoye
+export RELEASE_KEY_PASSWORD=67186718
+
 ./gradlew :app:assembleRelease --no-daemon
 ```
 

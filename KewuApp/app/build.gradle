@@ -43,11 +43,14 @@ android {
 
     signingConfigs {
         register("chaoxingsignfaker") {
-            // 本地测试构建：kewu 同款签名 xiaoye.jks
-            storeFile file("C:/Users/15499/Desktop/项目与工具/Android工具材料/xiaoye.jks")
-            storePassword "67186718"
-            keyAlias "xiaoye"
-            keyPassword "67186718"
+            // 签名信息只从环境变量读取，避免密钥口令入库。
+            // RELEASE_STORE_FILE 相对于工程根目录解析。
+            storeFile rootProject.file(
+                System.getenv("RELEASE_STORE_FILE") ?: "xiaoye.jks"
+            )
+            storePassword System.getenv("RELEASE_STORE_PASSWORD")
+            keyAlias System.getenv("RELEASE_KEY_ALIAS") ?: "xiaoye"
+            keyPassword System.getenv("RELEASE_KEY_PASSWORD")
         }
     }
     buildFeatures {
