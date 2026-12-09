@@ -1,0 +1,172 @@
+/*
+ * Copyright (c) 2025-2026, @xiaoye-kotlin (@海蓝色的咕咕鸽). All Rights Reserved.
+ * Author: xiaoye-kotlin@163.com (Github: https://github.com/xiaoye-kotlin) and Brainspark (previously RenegadeCreation)
+ * Repository: https://github.com/xiaoye-kotlin/Kewu
+ */
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    id("com.google.protobuf") version "0.9.6"
+    id "io.sentry.android.gradle" version "6.25.0"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
+}
+
+sentry {
+    org = "xiaoye-kotlin"
+    projectName = "chaoxingsignfaker"
+    authToken = System.getenv("SENTRY_AUTH_TOKEN") ?: findProperty("sentry.authToken")
+    // 本地测试构建：无 SENTRY_AUTH_TOKEN，关闭 mapping 自动上传
+    autoUpload = false
+}
+
+android {
+    namespace = "com.kewu.app"
+    compileSdk = 37
+
+    defaultConfig {
+        // 源码模块需要这个开关（scoped 方案固定 false）
+        buildConfigField("boolean", "GLOBAL_SCHEME", "true")
+        ndk {
+            //noinspection ChromeOsAbiSupport
+            abiFilters "arm64-v8a"
+        }
+        applicationId = "com.kewu.app"
+        // kewu 液态玻璃依赖 coui-blur（minSdk 33 / AGSL），故 26 → 33
+        minSdk = 33
+        targetSdk = 37
+        versionCode = 1_2000_1120
+        versionName = "1.20.0-stable-261120"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        register("chaoxingsignfaker") {
+            // 本地测试构建：kewu 同款签名 xiaoye.jks
+            storeFile file("C:/Users/15499/Desktop/项目与工具/Android工具材料/xiaoye.jks")
+            storePassword "67186718"
+            keyAlias "xiaoye"
+            keyPassword "67186718"
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    // 源码模块的 vendor profile 使用反射访问系统隐藏 API；targetSdk 37 下 lint 会误报，
+    // 这里关闭 release lint（仅构建配置，不改动 hook 源码）
+    lint {
+        checkReleaseBuilds = false
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable = false // 关闭优化，避免 libxposed service aidl 类被裁导致 binder 绑定失败
+            }
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    "proguard-rules.pro"
+            )
+            signingConfig signingConfigs.chaoxingsignfaker
+            buildConfigField("String", "releaseDate", "\"${new Date().format('yyyy-MM-dd HH:mm:ss')}\"")
+            buildConfigField("String", "umengChannel", "\"${System.getenv("UMENG_CHANNEL")}\"" ?: '"Stackbricks"')
+        }
+        debug {
+            signingConfig signingConfigs.chaoxingsignfaker
+            buildConfigField("String", "releaseDate", "\"${new Date().format('yyyy-MM-dd HH:mm:ss')}\"")
+            buildConfigField("String", "umengChannel", "\"${System.getenv("UMENG_CHANNEL")}\"" ?: '"Stackbricks"')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+composeCompiler {
+    reportsDestination = layout.buildDirectory.dir("compose_compiler")
+    metricsDestination = layout.buildDirectory.dir("compose_compiler")
+}
+
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:4.36.2"
+    }
+
+    generateProtoTasks {
+        all().each { task ->
+            task.builtins {
+                java {
+                    option 'lite'
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+    // LSPosed 模块 API（compileOnly：只编译期使用，运行时由框架注入）
+    compileOnly("io.github.libxposed:api:102.0.0")
+    implementation("io.github.libxposed:service:102.0.0")
+
+    implementation(libs.hyphenate.chat)
+    implementation(libs.reorderable)
+    implementation(libs.lbsyun.base)
+    implementation libs.patternlocker
+    implementation libs.androidx.material
+    implementation(libs.colorpicker.compose)
+    implementation libs.ui
+    implementation libs.core
+    implementation libs.camera.mlkit.vision
+    implementation libs.barcode.scanning
+    implementation libs.androidx.camera.core
+    implementation libs.androidx.camera.camera2
+    implementation libs.androidx.camera.lifecycle
+    implementation libs.androidx.camera.view
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation libs.accompanist.permissions
+    implementation libs.baidumapsdk.location
+    implementation libs.common
+    implementation libs.asms
+    implementation libs.kotlinx.serialization.json
+    implementation libs.androidx.navigation.compose
+    implementation libs.androidx.datastore
+    implementation libs.baidumapsdk.map
+    implementation libs.baidumapsdk.search
+    implementation libs.protobuf.javalite
+    implementation(libs.fastjson2)
+    implementation(libs.okhttp)
+    implementation(files("libs/onnxruntime-android-1.29.0-minimal-captcha.aar"))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.activity.ktx)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.material3)
+    // ── kewu UI 移植依赖（coui 1.1.0 + 液态玻璃） ──
+    implementation(libs.coui.blur)
+    implementation(libs.coui.ui)
+    implementation(libs.coui.preference)
+    implementation(libs.coui.icons)
+    // coui OverlayDialog 内部的 NavigationBackHandler 需要根组合提供
+    // LocalNavigationEventDispatcherOwner（见 kewuui/KewuCoui.kt）
+    implementation(libs.androidx.navigationevent.compose)
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.androidx.ui.test.manifest)
+}
