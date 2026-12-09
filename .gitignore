@@ -1,40 +1,19 @@
-*.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
-composeApp/build
-server/build
-server/uploads
-iosApp/Pods
-iosApp/*.xcuserstate
-*.ipa
-*.dmg
-*.msi
+# 仓库只保留本项目：KewuApp + README + LICENSE + .gitignore
+# 其余本地历史资料一律不入库。
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/KewuApp/
 
-# Kotlin 增量编译缓存（非源码，不应提交）
-.kotlin/
-
-# Release 签名 keystore（敏感！签名密钥永不上 git；口令在 local.properties，同样不入库）
-composeApp/xiaoye.jks
+# 构建产物与本地配置（KewuApp 内部规则见 KewuApp/.gitignore）
+*.apk
+*.idsig
 *.jks
 *.keystore
-
-# 本地智能体工作数据 / 调试截图（本地产物，勿提交到共享仓库）
+local.properties
+.kotlin/
+build/
+.gradle/
+.idea/
 .workbuddy/
-/nav_*.png
-/shot.png
-
-# JVM 崩溃日志（构建/运行崩潰产物，非源码）
-hs_err_pid*.log
-replay_pid*.log
-
-# 总控端 kewu_admin 现已并入本仓库（原为独立仓库 xiaoye-kotlin/kewu-admin），
-# 其自身忽略规则见 kewu_admin/.gitignore，此处不再整体忽略。
-bili_test.json
-test_audio.wav
