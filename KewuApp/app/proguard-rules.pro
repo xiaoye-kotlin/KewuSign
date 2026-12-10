@@ -120,8 +120,9 @@ public static final int *;
 
 # ── LSPosed 模块（2026-12-09）──
 # 模块入口由 META-INF/xposed/java_init.list 按**类名字符串**加载，混淆后必然找不到，
-# 因此整个 hook 包与 libxposed API 全部保留。
--keep class com.kewu.app.campusrun.xposed.** { *; }
+# 因此 libxposed API 与 XposedModule 子类全部保留。
+# 注：自写的 campusrun.xposed.KewuLocationHooker 已删除，定位完全走原版源码模块
+#     com.vincenthzr.locationspoofer.xposed.LocationHooker（不产生 mock 标志，不封号）。
 -keep class io.github.libxposed.** { *; }
 -dontwarn io.github.libxposed.**
 # XposedModule 子类不能被裁剪

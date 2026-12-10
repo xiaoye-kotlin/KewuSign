@@ -35,8 +35,8 @@ android {
         // kewu 液态玻璃依赖 coui-blur（minSdk 33 / AGSL），故 26 → 33
         minSdk = 33
         targetSdk = 37
-        versionCode = 1_2000_1120
-        versionName = "1.20.0-stable-261120"
+        versionCode = 1_2100_1210
+        versionName = "1.21.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -32,13 +32,17 @@ object RootHelper {
         ShellResult(process.exitValue(), out.trim())
     }.getOrElse { ShellResult(-1, it.message ?: "su 执行失败") }
 
-    /** 把本应用设为系统模拟位置应用。 */
-    fun grantMockLocation(packageName: String): Boolean {
-        val r1 = su("appops set $packageName android:mock_location allow")
-        // 部分 ROM 还需要把 mock_location 的 secure 开关打开
-        su("settings put secure mock_location 1")
-        return r1.ok || r1.output.contains("No operations")
-    }
+    /**
+     * 【已停用 · 反封号】不再把本应用设为系统模拟位置应用。
+     *
+     * 原实现会执行 `appops set ... android:mock_location allow` 与
+     * `settings put secure mock_location 1`，这会在系统里留下「模拟位置应用」全局标志，
+     * 闪动校园的易盾风控一查即可判定作弊并封号。
+     *
+     * 真正的定位注入由原版源码模块在 system_server 层 hook 完成，不需要这两个开关。
+     * 保留函数签名并恒返回 false，使所有既有调用点自动失效、无需改动。
+     */
+    fun grantMockLocation(packageName: String): Boolean = false
 
     /** root 下直接把自己的运行时权限授予，省去用户点授权弹窗。 */
     fun grantSelfPermissions(packageName: String) {
